@@ -1,19 +1,23 @@
 <#
 .SYNOPSIS
-    Instalador global de Adaptive Spec-Driven Development (SDD) con fuente unica de verdad
+    Instalador global de mis-skills con fuente unica de verdad
     para Claude Code, Codex, Antigravity y Cursor.
 
 .DESCRIPTION
-    Instala la skill `adaptive-sdd` en ~/.agents/skills/adaptive-sdd y crea enlaces
-    (Directory Junctions en Windows, sin requerir permisos de administrador) hacia
-    ~/.claude/skills/adaptive-sdd, ~/.codex/skills/adaptive-sdd y ~/.cursor/skills/adaptive-sdd.
-    Ademas instala el bootstrap liviano en ~/.agents/AGENTS.md y lo enlaza (HardLink si el
-    destino esta vacio/ausente, o bloque marcado idempotente si ya tiene reglas propias) en
-    ~/.claude/CLAUDE.md, ~/.codex/AGENTS.md y ~/.gemini/config/AGENTS.md.
+    Instala las skills definidas en skills/<nombre>/ dentro de ~/.agents/skills/<nombre>
+    y crea enlaces (Directory Junctions en Windows, sin requerir permisos de administrador)
+    hacia ~/.claude/skills/<nombre>, ~/.codex/skills/<nombre> y ~/.cursor/skills/<nombre>.
+    Ademas instala el bootstrap liviano de adaptive-sdd en ~/.agents/AGENTS.md y lo enlaza
+    (HardLink si el destino esta vacio/ausente, o bloque marcado idempotente si ya tiene
+    reglas propias) en ~/.claude/CLAUDE.md, ~/.codex/AGENTS.md y ~/.gemini/config/AGENTS.md.
 
 .EXAMPLE
     # Instalacion local (desde el repo clonado)
     .\install.ps1
+
+.EXAMPLE
+    # Instalar solo una skill sin modificar reglas globales
+    .\install.ps1 -Skills explicar-spec-plan -SkipGlobalRules
 
 .EXAMPLE
     # Instalacion remota en un comando
@@ -34,6 +38,7 @@ param(
     [switch]$DryRun,
     [switch]$SkipGlobalRules,
     [switch]$LinkRepo,
+    [string[]]$Skills,
     [string]$Repo = "Yaco10/mis-skills",
     [string]$Branch = "main"
 )
@@ -41,19 +46,29 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
 
-$SkillName = "adaptive-sdd"
+$DefaultManagedSkills = @("adaptive-sdd", "explicar-spec-plan")
 $HomeDir = $env:USERPROFILE
 $AgentsRoot = Join-Path $HomeDir ".agents"
 $CanonicalSkillsDir = Join-Path $AgentsRoot "skills"
-$CanonicalSkillPath = Join-Path $CanonicalSkillsDir $SkillName
 $CanonicalRulesPath = Join-Path $AgentsRoot "AGENTS.md"
 
 $MarkerStart = "<!-- adaptive-sdd:start -->"
 $MarkerEnd = "<!-- adaptive-sdd:end -->"
 
-function Write-Info([string]$msg) { Write-Host "[adaptive-sdd] $msg" -ForegroundColor Cyan }
+function Write-Info([string]$msg) { Write-Host "[mis-skills] $msg" -ForegroundColor Cyan }
 function Write-Ok([string]$msg) { Write-Host "  [OK] $msg" -ForegroundColor Green }
 function Write-Skip([string]$msg) { Write-Host "  [SKIP] $msg" -ForegroundColor Yellow }
+
+function Get-RepoSkillNames([string]$RootDir) {
+    $skillsRoot = Join-Path $RootDir "skills"
+    if (-not (Test-Path -LiteralPath $skillsRoot)) { return @() }
+    return @(
+        Get-ChildItem -LiteralPath $skillsRoot -Directory |
+            Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName "SKILL.md") } |
+            Sort-Object Name |
+            ForEach-Object { $_.Name }
+    )
+}
 
 function Ensure-Directory([string]$Path) {
     if (-not (Test-Path -LiteralPath $Path)) {
@@ -113,21 +128,21 @@ function Remove-DirectoryOrJunction([string]$Path) {
     }
 }
 
-function Set-SkillJunction([string]$AgentBaseDir, [string]$AgentLabel) {
+function Set-SkillJunction([string]$AgentBaseDir, [string]$AgentLabel, [string]$TargetSkillName, [string]$TargetCanonicalPath) {
     if (-not (Test-Path -LiteralPath $AgentBaseDir)) {
         Write-Skip "$AgentLabel no detectado ($AgentBaseDir no existe)."
         return
     }
     $skillsDir = Join-Path $AgentBaseDir "skills"
-    $linkPath = Join-Path $skillsDir $SkillName
+    $linkPath = Join-Path $skillsDir $TargetSkillName
     Ensure-Directory $skillsDir
 
     if (Test-Path -LiteralPath $linkPath) {
         if (Test-IsReparsePoint $linkPath) {
             $item = Get-Item -LiteralPath $linkPath -Force
             $target = ($item.Target | Select-Object -First 1)
-            if ($target -and ([System.IO.Path]::GetFullPath($target) -ieq [System.IO.Path]::GetFullPath($CanonicalSkillPath))) {
-                Write-Ok "$AgentLabel ya apunta a la fuente unica ($linkPath)."
+            if ($target -and ([System.IO.Path]::GetFullPath($target) -ieq [System.IO.Path]::GetFullPath($TargetCanonicalPath))) {
+                Write-Ok "$AgentLabel ($TargetSkillName) ya apunta a la fuente unica ($linkPath)."
                 return
             }
             Remove-DirectoryOrJunction $linkPath
@@ -137,10 +152,10 @@ function Set-SkillJunction([string]$AgentBaseDir, [string]$AgentLabel) {
     }
 
     if ($DryRun) {
-        Write-Info "[DryRun] Crear Junction: $linkPath -> $CanonicalSkillPath"
+        Write-Info "[DryRun] Crear Junction: $linkPath -> $TargetCanonicalPath"
     } else {
-        New-Item -ItemType Junction -Path $linkPath -Target $CanonicalSkillPath | Out-Null
-        Write-Ok "$AgentLabel enlazado via Junction: $linkPath -> $CanonicalSkillPath"
+        New-Item -ItemType Junction -Path $linkPath -Target $TargetCanonicalPath | Out-Null
+        Write-Ok "$AgentLabel ($TargetSkillName) enlazado via Junction: $linkPath -> $TargetCanonicalPath"
     }
 }
 
@@ -229,69 +244,82 @@ function Wire-GlobalRules([string]$TargetPath, [string]$AgentLabel, [string]$Boo
     }
 }
 
-function Invoke-Uninstall {
-    Write-Info "Desinstalando Adaptive SDD..."
+function Invoke-Uninstall([string[]]$TargetSkills) {
+    Write-Info "Desinstalando skills: $($TargetSkills -join ', ')..."
 
-    # 1. Quitar junctions de agentes
-    foreach ($agentDir in @(
-        (Join-Path $HomeDir ".claude"),
-        (Join-Path $HomeDir ".codex"),
-        (Join-Path $HomeDir ".cursor")
-    )) {
-        $lp = Join-Path (Join-Path $agentDir "skills") $SkillName
-        if (Test-Path -LiteralPath $lp) {
-            Remove-DirectoryOrJunction $lp
-            Write-Ok "Enlace eliminado: $lp"
-        }
-    }
-
-    # 2. Quitar skill canonica
-    if (Test-Path -LiteralPath $CanonicalSkillPath) {
-        Remove-DirectoryOrJunction $CanonicalSkillPath
-        Write-Ok "Skill canonica eliminada: $CanonicalSkillPath"
-    }
-
-    # 3. Quitar reglas globales (respetando contenido ajeno)
-    $ruleTargets = @(
-        (Join-Path $HomeDir ".claude\CLAUDE.md"),
-        (Join-Path $HomeDir ".codex\AGENTS.md"),
-        (Join-Path $HomeDir ".gemini\config\AGENTS.md")
-    )
-    foreach ($rt in $ruleTargets) {
-        if (Test-SameHardLink $CanonicalRulesPath $rt) {
-            if ($DryRun) {
-                Write-Info "[DryRun] Eliminar HardLink: $rt"
-            } else {
-                Remove-Item -LiteralPath $rt -Force
-                Write-Ok "HardLink eliminado: $rt"
+    foreach ($sk in $TargetSkills) {
+        # 1. Quitar junctions de agentes
+        foreach ($agentDir in @(
+            (Join-Path $HomeDir ".claude"),
+            (Join-Path $HomeDir ".codex"),
+            (Join-Path $HomeDir ".cursor")
+        )) {
+            $lp = Join-Path (Join-Path $agentDir "skills") $sk
+            if (Test-Path -LiteralPath $lp) {
+                Remove-DirectoryOrJunction $lp
+                Write-Ok "Enlace eliminado: $lp"
             }
-        } elseif (Test-Path -LiteralPath $rt) {
-            Remove-MarkedBlock $rt
+        }
+
+        # 2. Quitar skill canonica
+        $canonicalPath = Join-Path $CanonicalSkillsDir $sk
+        if (Test-Path -LiteralPath $canonicalPath) {
+            Remove-DirectoryOrJunction $canonicalPath
+            Write-Ok "Skill canonica eliminada: $canonicalPath"
         }
     }
 
-    if (Test-Path -LiteralPath $CanonicalRulesPath) {
-        Remove-MarkedBlock $CanonicalRulesPath
+    # 3. Quitar reglas globales solo si se desinstala adaptive-sdd (respetando contenido ajeno)
+    if ($TargetSkills -contains "adaptive-sdd") {
+        $ruleTargets = @(
+            (Join-Path $HomeDir ".claude\CLAUDE.md"),
+            (Join-Path $HomeDir ".codex\AGENTS.md"),
+            (Join-Path $HomeDir ".gemini\config\AGENTS.md")
+        )
+        foreach ($rt in $ruleTargets) {
+            if (Test-SameHardLink $CanonicalRulesPath $rt) {
+                if ($DryRun) {
+                    Write-Info "[DryRun] Eliminar HardLink: $rt"
+                } else {
+                    Remove-Item -LiteralPath $rt -Force
+                    Write-Ok "HardLink eliminado: $rt"
+                }
+            } elseif (Test-Path -LiteralPath $rt) {
+                Remove-MarkedBlock $rt
+            }
+        }
+
+        if (Test-Path -LiteralPath $CanonicalRulesPath) {
+            Remove-MarkedBlock $CanonicalRulesPath
+        }
     }
 
     Write-Info "Desinstalacion completada."
 }
 
+$ScriptDir = if ($PSScriptRoot) { $PSScriptRoot } else { (Get-Location).Path }
+
 if ($Uninstall) {
-    Invoke-Uninstall
+    $uninstallTargets = if ($Skills -and $Skills.Count -gt 0) {
+        $Skills
+    } else {
+        $localSkills = Get-RepoSkillNames $ScriptDir
+        if ($localSkills.Count -gt 0) { $localSkills } else { $DefaultManagedSkills }
+    }
+    Invoke-Uninstall -TargetSkills $uninstallTargets
     exit 0
 }
 
 # Resolver fuente (local o descarga remota)
 $TempRoot = $null
 $SourceRoot = $null
-$ScriptDir = if ($PSScriptRoot) { $PSScriptRoot } else { (Get-Location).Path }
 
-if (Test-Path -LiteralPath (Join-Path $ScriptDir "skills\$SkillName\SKILL.md")) {
+$localDetected = Get-RepoSkillNames $ScriptDir
+if ($localDetected.Count -gt 0) {
     $SourceRoot = $ScriptDir
     Write-Info "Instalando desde repositorio local: $SourceRoot"
 } else {
-    $TempRoot = Join-Path $env:TEMP ("adaptive-sdd-install-" + [System.Guid]::NewGuid().ToString("N"))
+    $TempRoot = Join-Path $env:TEMP ("mis-skills-install-" + [System.Guid]::NewGuid().ToString("N"))
     $ZipPath = Join-Path $TempRoot "repo.zip"
     $ZipUrl = "https://codeload.github.com/$Repo/zip/refs/heads/$Branch"
     Write-Info "Descargando $Repo ($Branch) desde GitHub..."
@@ -307,43 +335,58 @@ if (Test-Path -LiteralPath (Join-Path $ScriptDir "skills\$SkillName\SKILL.md")) 
 }
 
 try {
-    $SourceSkillDir = Join-Path $SourceRoot "skills\$SkillName"
-    $SourceBootstrap = Join-Path $SourceRoot "templates\global-bootstrap.md"
-
-    if (-not (Test-Path -LiteralPath (Join-Path $SourceSkillDir "SKILL.md"))) {
-        throw "No se encontro skills\$SkillName\SKILL.md en $SourceRoot"
+    $availableSkills = Get-RepoSkillNames $SourceRoot
+    if ($availableSkills.Count -eq 0) {
+        throw "No se encontraron skills validas (skills/<nombre>/SKILL.md) en $SourceRoot"
     }
 
-    # 1. Instalar skill en fuente unica canonica (~/.agents/skills/adaptive-sdd)
-    Ensure-Directory $CanonicalSkillsDir
-    if (Test-Path -LiteralPath $CanonicalSkillPath) {
-        Remove-DirectoryOrJunction $CanonicalSkillPath
-    }
-
-    if ($LinkRepo -and (-not $TempRoot)) {
-        if ($DryRun) {
-            Write-Info "[DryRun] Crear Junction canonica: $CanonicalSkillPath -> $SourceSkillDir"
-        } else {
-            New-Item -ItemType Junction -Path $CanonicalSkillPath -Target $SourceSkillDir | Out-Null
-            Write-Ok "Skill canonica enlazada al repo: $CanonicalSkillPath -> $SourceSkillDir"
+    $selectedSkills = if ($Skills -and $Skills.Count -gt 0) {
+        foreach ($req in $Skills) {
+            if ($availableSkills -notcontains $req) {
+                throw "Skill no encontrada en el repositorio: $req (disponibles: $($availableSkills -join ', '))"
+            }
         }
+        $Skills
     } else {
-        if ($DryRun) {
-            Write-Info "[DryRun] Copiar skill a: $CanonicalSkillPath"
-        } else {
-            Copy-Item -LiteralPath $SourceSkillDir -Destination $CanonicalSkillPath -Recurse -Force
-            Write-Ok "Skill canonica instalada en: $CanonicalSkillPath"
-        }
+        $availableSkills
     }
 
-    # 2. Enlazar agentes hacia la fuente unica canonica
-    Set-SkillJunction -AgentBaseDir (Join-Path $HomeDir ".claude") -AgentLabel "Claude Code"
-    Set-SkillJunction -AgentBaseDir (Join-Path $HomeDir ".codex") -AgentLabel "Codex"
-    Set-SkillJunction -AgentBaseDir (Join-Path $HomeDir ".cursor") -AgentLabel "Cursor"
-    Write-Ok "Antigravity descubre automaticamente ~/.agents/skills/$SkillName."
+    $SourceBootstrap = Join-Path $SourceRoot "templates\global-bootstrap.md"
+    Ensure-Directory $CanonicalSkillsDir
 
-    # 3. Configurar regla bootstrap global liviana (fuente unica en ~/.agents/AGENTS.md)
-    if (-not $SkipGlobalRules) {
+    # 1 y 2. Instalar cada skill en fuente unica canonica y enlazar agentes
+    foreach ($sk in $selectedSkills) {
+        $sourceSkillDir = Join-Path $SourceRoot "skills\$sk"
+        $canonicalSkillPath = Join-Path $CanonicalSkillsDir $sk
+
+        if (Test-Path -LiteralPath $canonicalSkillPath) {
+            Remove-DirectoryOrJunction $canonicalSkillPath
+        }
+
+        if ($LinkRepo -and (-not $TempRoot)) {
+            if ($DryRun) {
+                Write-Info "[DryRun] Crear Junction canonica: $canonicalSkillPath -> $sourceSkillDir"
+            } else {
+                New-Item -ItemType Junction -Path $canonicalSkillPath -Target $sourceSkillDir | Out-Null
+                Write-Ok "Skill canonica ($sk) enlazada al repo: $canonicalSkillPath -> $sourceSkillDir"
+            }
+        } else {
+            if ($DryRun) {
+                Write-Info "[DryRun] Copiar skill ($sk) a: $canonicalSkillPath"
+            } else {
+                Copy-Item -LiteralPath $sourceSkillDir -Destination $canonicalSkillPath -Recurse -Force
+                Write-Ok "Skill canonica ($sk) instalada en: $canonicalSkillPath"
+            }
+        }
+
+        Set-SkillJunction -AgentBaseDir (Join-Path $HomeDir ".claude") -AgentLabel "Claude Code" -TargetSkillName $sk -TargetCanonicalPath $canonicalSkillPath
+        Set-SkillJunction -AgentBaseDir (Join-Path $HomeDir ".codex") -AgentLabel "Codex" -TargetSkillName $sk -TargetCanonicalPath $canonicalSkillPath
+        Set-SkillJunction -AgentBaseDir (Join-Path $HomeDir ".cursor") -AgentLabel "Cursor" -TargetSkillName $sk -TargetCanonicalPath $canonicalSkillPath
+        Write-Ok "Antigravity descubre automaticamente ~/.agents/skills/$sk."
+    }
+
+    # 3. Configurar regla bootstrap global liviana (solo para adaptive-sdd; las demas skills son bajo demanda)
+    if ((-not $SkipGlobalRules) -and ($selectedSkills -contains "adaptive-sdd") -and (Test-Path -LiteralPath $SourceBootstrap)) {
         $bootstrapContent = Get-Content -LiteralPath $SourceBootstrap -Raw -Encoding UTF8
         if ($LinkRepo -and (-not $TempRoot) -and (-not (Test-Path -LiteralPath $CanonicalRulesPath))) {
             if ($DryRun) {
@@ -360,17 +403,17 @@ try {
         Wire-GlobalRules -TargetPath (Join-Path $HomeDir ".claude\CLAUDE.md") -AgentLabel "Claude Code" -BootstrapContent $bootstrapContent
         Wire-GlobalRules -TargetPath (Join-Path $HomeDir ".codex\AGENTS.md") -AgentLabel "Codex" -BootstrapContent $bootstrapContent
         Wire-GlobalRules -TargetPath (Join-Path $HomeDir ".gemini\config\AGENTS.md") -AgentLabel "Antigravity" -BootstrapContent $bootstrapContent
-    } else {
+    } elseif ($SkipGlobalRules) {
         Write-Skip "Reglas bootstrap globales omitidas (-SkipGlobalRules)."
     }
 
     Write-Host ""
     Write-Info "Instalacion finalizada correctamente."
-    Write-Host "  - Fuente unica de la skill : $CanonicalSkillPath"
-    if (-not $SkipGlobalRules) {
+    Write-Host "  - Skills instaladas        : $($selectedSkills -join ', ')"
+    Write-Host "  - Fuente unica de skills   : $CanonicalSkillsDir"
+    if ((-not $SkipGlobalRules) -and ($selectedSkills -contains "adaptive-sdd")) {
         Write-Host "  - Fuente unica bootstrap   : $CanonicalRulesPath"
     }
-    Write-Host "  - Perfil por defecto       : profesional (configurable por repo en AGENTS.md/CLAUDE.md)"
 } finally {
     if ($TempRoot -and (Test-Path -LiteralPath $TempRoot)) {
         Remove-Item -LiteralPath $TempRoot -Recurse -Force -ErrorAction SilentlyContinue
