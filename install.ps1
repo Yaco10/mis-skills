@@ -293,7 +293,7 @@ if (Test-Path -LiteralPath (Join-Path $ScriptDir "skills\$SkillName\SKILL.md")) 
 } else {
     $TempRoot = Join-Path $env:TEMP ("adaptive-sdd-install-" + [System.Guid]::NewGuid().ToString("N"))
     $ZipPath = Join-Path $TempRoot "repo.zip"
-    $ZipUrl = "https://github.com/$Repo/archive/refs/heads/$Branch.zip"
+    $ZipUrl = "https://codeload.github.com/$Repo/zip/refs/heads/$Branch"
     Write-Info "Descargando $Repo ($Branch) desde GitHub..."
     New-Item -ItemType Directory -Path $TempRoot -Force | Out-Null
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12

@@ -191,7 +191,7 @@ if [[ -n "$SCRIPT_DIR" && -f "$SCRIPT_DIR/skills/$SKILL_NAME/SKILL.md" ]]; then
 else
   TEMP_DIR="$(mktemp -d)"
   info "Descargando $REPO ($BRANCH) desde GitHub..."
-  curl -fsSL "https://github.com/$REPO/archive/refs/heads/$BRANCH.tar.gz" | tar -xz -C "$TEMP_DIR"
+  curl -fsSL "https://codeload.github.com/$REPO/tar.gz/refs/heads/$BRANCH" | tar -xz -C "$TEMP_DIR"
   SOURCE_ROOT="$(find "$TEMP_DIR" -mindepth 1 -maxdepth 1 -type d | head -n 1)"
 fi
 
