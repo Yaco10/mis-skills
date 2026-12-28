@@ -13,6 +13,10 @@ Colección personal de skills e instalador multi-agente con **única fuente de v
    - Modos `spec`, `plan` y `combined` (`ambos`), con profundidades `rapido`, `normal` y `profundo`.
    - Evalúa slices verticales, detecta riesgos, vacíos e inconsistencias spec/plan con trazabilidad a archivo/línea.
    - **No** es un paso obligatorio de Adaptive SDD, **no** modifica archivos y **no** reemplaza `explicar-pr`, revisores independientes ni CI.
+3. **`explicar-pr`** *(opcional, bajo demanda)* — Explica un PR como el paso de un estado del sistema a otro:
+   - Qué responsabilidades tenían los archivos y métodos antes y cuáles tienen después, decisiones, riesgos y orden de lectura.
+   - Incluye **PRLens**, un mapa interactivo del PR con vistas de antes, cambios y después.
+   - Más detalle en [su README](skills/explicar-pr/README.md).
 
 ---
 
@@ -70,6 +74,8 @@ npx skills add Yaco10/mis-skills -g -y
 │   │       ├── vertical-slices.md
 │   │       ├── profiles.md
 │   │       └── examples.md
+│   ├── explicar-pr/                  ← Única fuente de verdad de explicar-pr (con PRLens)
+│   │   └── SKILL.md
 │   └── explicar-spec-plan/           ← Única fuente de verdad de explicar-spec-plan
 │       └── SKILL.md
 └── AGENTS.md                         ← Bootstrap global liviano (solo adaptive-sdd)
@@ -122,6 +128,12 @@ Indicá tu preferencia directo en el prompt:
 - **Codex:** `$explicar-spec-plan combined normal docs/spec.md docs/plan.md`
 - **Lenguaje natural (ambos):** `"Usá explicar-spec-plan para analizar esta spec y plan y señalarme inconsistencias y riesgos"`
 
+### Invocar `explicar-pr` (bajo demanda)
+
+- **Claude Code:** `/explicar-pr 132`
+- **Codex:** `$explicar-pr 132`
+- **Lenguaje natural (ambos):** `"Explicame el PR 132 con mapa"`
+
 ---
 
 ## Estructura del repositorio
@@ -141,6 +153,11 @@ mis-skills/
     │       ├── vertical-slices.md
     │       ├── profiles.md
     │       └── examples.md
+    ├── explicar-pr/
+    │   ├── SKILL.md
+    │   ├── agents/
+    │   ├── prlens/
+    │   └── referencias/
     └── explicar-spec-plan/
         └── SKILL.md
 ```

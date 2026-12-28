@@ -1,0 +1,4 @@
+interface:
+  display_name: "Explicar PR"
+  short_description: "Entendé cómo cambia el sistema con un PR"
+  default_prompt: "Usá $explicar-pr para explicarme el PR actual: qué hacía cada parte antes, qué hace ahora y qué leer primero."

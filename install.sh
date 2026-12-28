@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-DEFAULT_MANAGED_SKILLS=("adaptive-sdd" "explicar-spec-plan")
+DEFAULT_MANAGED_SKILLS=("adaptive-sdd" "explicar-pr" "explicar-spec-plan")
 REPO="${SDD_REPO:-Yaco10/mis-skills}"
 BRANCH="${SDD_BRANCH:-main}"
 

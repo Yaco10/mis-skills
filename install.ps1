@@ -46,7 +46,7 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
 
-$DefaultManagedSkills = @("adaptive-sdd", "explicar-spec-plan")
+$DefaultManagedSkills = @("adaptive-sdd", "explicar-pr", "explicar-spec-plan")
 $HomeDir = $env:USERPROFILE
 $AgentsRoot = Join-Path $HomeDir ".agents"
 $CanonicalSkillsDir = Join-Path $AgentsRoot "skills"
