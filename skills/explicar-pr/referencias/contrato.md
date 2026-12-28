@@ -1,5 +1,7 @@
 # Contrato de datos.js, versión 2
 
+`datos.js` lo escribe `armar.cjs` a partir de los hechos y de `notas.json`. Al escribir notas, de acá sirven los campos opcionales de las cajas, las relaciones, los flujos y «Adentro de una función». Los ids son los del informe y no se escriben `id`, `e`, `l`, `lAntes`, `ruta`, `en` ni `enAntes`.
+
 `datos.js` hace una sola cosa: `window.PRLENS = { version: 2, ... }`. Todos los textos aceptan código entre acentos graves. Un campo que no existe en esta página es un error.
 
 ## Raíz

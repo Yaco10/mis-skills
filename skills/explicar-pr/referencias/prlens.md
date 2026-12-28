@@ -1,35 +1,46 @@
 # Armar un mapa de PRLens
 
-Escribís un solo archivo, `datos.js`. El motor ya está hecho y es igual para todos los PR. No lo leas ni lo cambies para generar un mapa.
+La estructura sale del análisis: rutas, estados, líneas, símbolos y relaciones. Vos escribís un solo archivo, `notas.json`, con lo que hay que entender: qué hace cada parte, qué cambió, los flujos y los riesgos. No leas ni cambies el motor.
 
 ## Procedimiento
 
-1. Creá una carpeta de trabajo y copiá el motor: `cp <skill>/prlens/sitio/* <carpeta>/`.
-2. Corré `node <skill>/prlens/extraer.cjs <repo> <destino> <head>` si todavía no lo hiciste. De ahí salen los commits, las rutas, los estados y las líneas. No los escribas de memoria.
-3. Leé [contrato.md](contrato.md). Para ver un caso completo, `<skill>/prlens/ejemplo/datos.js`.
-4. Elegí qué entra. El criterio es relevancia, no cantidad.
-   - Los archivos y símbolos que cambian y explican el PR. Los triviales quedan afuera.
-   - Lo que no cambia pero hace falta para entender: quién llama, de qué depende, dónde termina el flujo. Va sin estado y se dibuja apagado.
-   - Lo que no cambia pero puede comportarse distinto lleva `afectado` con el motivo.
-   - De 15 a 45 métodos se lee bien. Con más, dividí por flujo o dejá afuera lo secundario.
-5. Escribí `datos.js`. Las explicaciones y los flujos salen de leer el código de los dos commits, en el orden real de ejecución. Incluí los caminos de falla y cancelación que existan.
-6. Comprobá: `node <skill>/prlens/comprobar.cjs <carpeta> --repo <repo> --capturas <carpeta de capturas>`. Corregí hasta que no quede nada con ✗. Las líneas con · son para mirar: confirmá cada relación que no encontró en el código, o marcala como inferida con `|?`.
-7. Mirá como mucho dos capturas.
-8. Presentalo según tu entorno.
-9. Cerrá la respuesta con dónde está el mapa, qué commits compara, qué etapas de la comprobación corrieron y por qué flujo conviene empezar.
+1. `node <skill>/prlens/armar.cjs <carpeta> <repo> <destino> <head>`. Prepara la carpeta y propone cajas con sus ids. Si ya hubo un mapa de esos commits recupera sus notas: revisalas en vez de empezar de cero.
+2. Elegí qué entra. La propuesta es un comienzo, ordenado por cuántas relaciones tiene cada símbolo. Sacá lo trivial, sumá lo que haga falta. Todo id del informe del extractor sirve. De 15 a 45 métodos se lee bien.
+3. Escribí `<carpeta>/notas.json`. Lo que ya leíste para la explicación alcanza. Lo que falte, con `extraer.cjs … --ver id`.
+4. `node <skill>/prlens/armar.cjs <carpeta>`. Junta las notas con la estructura y dice qué corregir y qué cambia pero quedó afuera.
+5. `node <skill>/prlens/comprobar.cjs <carpeta> --repo <repo> --capturas <carpeta de capturas>`. Corregí hasta que no quede nada con ✗. Las líneas con · son para mirar.
+6. Mirá como mucho dos capturas. Presentalo según tu entorno.
+7. Cerrá con dónde está el mapa, qué commits compara, qué etapas corrieron y por qué flujo conviene empezar.
 
-## Qué sale de dónde
+## notas.json
 
-| Dato | Origen |
-|---|---|
-| Commits, rutas, estados, líneas, traslados, importaciones | `extraer.cjs`, mecánico |
-| Responsabilidades, qué cambia, flujos, impacto indirecto | Tu lectura de los dos estados |
-| Por qué, decisiones | Una fuente escrita. Sin fuente, no completes `porque` |
+```json
+{
+ "titulo": "Prestar por un caso de uso", "resumen": "La regla sale de la pantalla.",
+ "externos": [{ "id": "persona", "n": "Persona", "lado": "izquierda", "que": "Toca Prestar." }],
+ "notas": {
+  "prestar.ts": ["Decidía y guardaba.", "Pide y muestra."],
+  "prestar.alPrestar": { "antes": "…", "despues": "…", "contrato": "…", "porque": "…" },
+  "cliente.buscarSocio": "Trae al socio."
+ },
+ "relaciones": ["persona>prestar.alPrestar evento"],
+ "flujos": [{ "id": "prestar", "t": "Prestar", "que": "Del botón a la base.", "antes": "sin-datos",
+   "pasos": [["persona>prestar.alPrestar", "Toca Prestar", "Qué pasa y por qué importa."]] }]
+}
+```
+
+- `notas`. Lo que tiene nota entra al mapa. Un texto para lo nuevo, lo eliminado y el contexto. Dos, antes y después, para lo que cambió o se movió. Un objeto si suma los campos opcionales de [contrato.md](contrato.md). El archivo de cada símbolo también lleva nota.
+- `relaciones`. Las que el análisis encuentra entre cajas del mapa se dibujan solas. Escribí las que faltan, como las de personas y servicios, y corregí las que necesiten una condición: `"a>b | si es socio"`. Con `|?` queda inferida. `quitar` saca una: `["a>b"]`.
+- `flujos`. Nunca se generan. El orden sale de tu lectura, con los caminos de falla y cancelación que existan. El formato está en [contrato.md](contrato.md).
+- `externos`. `lado: "izquierda"` para quien inicia. El resto va a la derecha.
+- Opcionales: `columnas` y `sistema`, listas de `{ "t": título, "rutas": [carpetas] }`, donde `sistema` suma `n` y sus textos. Sin `columnas` hay una por carpeta. `adentro`, `tablas`, `idea`, `riesgos` y `lectura`, como en el contrato. `agregar`, con `archivos` y `metodos` completos, para un lenguaje que el extractor no lee.
+
+Un caso completo, si algo del formato no se entiende: `<skill>/prlens/ejemplo/notas.json`.
 
 ## Qué comprueba y qué no
 
-- Estructura: ids, campos, estados, relaciones, pasos, coherencia entre niveles y entre antes y después, textos sin completar y secretos reconocibles.
-- Referencias, con `--repo`: que cada archivo y símbolo exista donde decís, que su estado coincida con el diff y que el código de quien llama nombre a quien es llamado.
+- Estructura: ids, campos, estados, relaciones, pasos, coherencia entre niveles y momentos, textos sin completar y secretos reconocibles.
+- Referencias, con `--repo`: que cada archivo y símbolo exista donde dice, con el estado del diff.
 - Dibujo, si hay Playwright en el proyecto: que todo se vea en los tres momentos, sin errores, sin líneas encimadas y sin pedir nada de internet.
 
 Ninguna etapa sabe si la explicación es cierta ni si el orden de un flujo es el real. No digas que el mapa está verificado: decí qué etapas pasaron.
@@ -37,5 +48,6 @@ Ninguna etapa sabe si la explicación es cierta ni si el orden de un flujo es el
 ## Cuidados
 
 - Sin código fuente, secretos ni datos de clientes. Nombres, rutas y descripciones alcanzan.
-- Si no pudiste reconstruir cómo era un flujo, poné `antes: 'sin-datos'`. No lo inventes.
-- `idea`, `riesgos` y `lectura` son opcionales. Usalos solo si el mapa se va a mirar sin el texto al lado.
+- Una relación dice que la llamada está escrita. Solo `traza: true` afirma que se vio al ejecutar.
+- `porque` lleva una fuente escrita. Sin fuente, no lo completes.
+- Si no pudiste reconstruir cómo era un flujo, poné `"antes": "sin-datos"`.

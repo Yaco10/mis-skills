@@ -12,11 +12,22 @@ PRLens muestra un PR como el paso entre dos estados del sistema, en cuatro nivel
 | `prlens/sitio/contrato.js` | Contrato de datos. Valida `datos.js`, calcula qué existe antes y después, duplica los símbolos mudados y deduce los niveles de arriba. Lo usan el navegador y Node |
 | `prlens/sitio/trazado.js` | Posiciones de cajas y recorrido de líneas. No sabe qué es un PR |
 | `prlens/sitio/motor.js` | Dibujo, navegación, panel y controles |
-| `prlens/repo.cjs` | Lectura de git, símbolos de TypeScript, JavaScript y SQL, importaciones |
-| `prlens/extraer.cjs` | Informe mecánico de un PR |
+| `prlens/armar.cjs` | Junta los hechos con `notas.json` y escribe `datos.js`. Rechaza una nota que quiera cambiar la estructura |
 | `prlens/comprobar.cjs` | Comprobación en tres etapas |
-| `prlens/ejemplo/` | PR ficticio completo: código de antes y de después, y su `datos.js` |
-| `prlens/pruebas/probar.cjs` | Batería de pruebas |
+| `prlens/ejemplo/` | PR ficticio completo: código de antes y de después, `notas.json`, y un `datos.js` escrito a mano que sirve de control |
+| `herramientas/repo.cjs` | Lectura de git, símbolos, firmas, casos de prueba, importaciones |
+| `herramientas/llamadas.cjs` | Quién llama a quién, con el verificador de tipos de TypeScript, y lo que no se puede resolver |
+| `herramientas/analisis.cjs` | Compara los dos commits y arma los hechos. Lo usan el informe y el mapa |
+| `herramientas/extraer.cjs` | Informe de los hechos en texto |
+| `herramientas/cuaderno.cjs` | Guarda y lee hechos, interpretaciones y copias de afuera |
+| `herramientas/gasto.cjs` | Tokens de la sesión |
+| `pruebas/` | `herramientas.cjs` prueba el extractor y el cuaderno, `prlens.cjs` el mapa |
+
+Los hechos van en una sola dirección: git, `analisis.cjs`, `notas.json`, `datos.js`, dibujo. El motor no sabe de dónde salieron los datos, y el análisis no sabe que existe un mapa.
+
+## Cuaderno
+
+Una carpeta por repositorio, base y head. `hechos.json` lleva un sello con la versión del esquema, la huella de las herramientas, la versión de TypeScript y los dos commits. Si algo no coincide, se rehace. La interpretación y lo externo no se invalidan por la herramienta, porque no dependen de ella, y nunca pasan a otro par de commits. Borrar `~/.cache/explicar-pr` no pierde nada que no se pueda rehacer, salvo interpretaciones.
 
 ## Comportamiento
 
@@ -35,6 +46,8 @@ Ya estaban en la 1.1: los cuatro niveles, los flujos con reproducción, el traza
 
 Son de la 2.0: el momento, los estados eliminado y movido, los símbolos mudados, el contexto y lo afectado, los tipos de relación, el antes de cada flujo, los pasos en paralelo, varias funciones en el cuarto nivel, el panel desplegable, los enlaces al código, Volver, los filtros, la deducción de niveles, el extractor, la validación contra git y la página sin marcadores. La tipografía externa se quitó para no depender de internet.
 
+De la 2.2 es de dónde salen los datos. El contrato 2 y el dibujo no cambiaron, así que los mapas viejos se siguen viendo.
+
 ## Requisitos
 
 Node 18 o más y git. TypeScript y Playwright se toman del proyecto analizado si están instalados, o de `--modulos <node_modules>`. Sin TypeScript no hay símbolos de TS y JS. Sin Playwright no se comprueba el dibujo. Las dos cosas se avisan.
@@ -44,7 +57,10 @@ Node 18 o más y git. TypeScript y Playwright se toman del proyecto analizado si
 - Los símbolos se leen solo de TypeScript, JavaScript y SQL. En otros lenguajes quedan los archivos.
 - El SQL se lee con expresiones regulares. SQL armado dentro de un texto no se ve.
 - Los alias de importación salen de `paths` en `tsconfig.json`. Los paquetes de un monorepo no se resuelven.
-- La comprobación de llamadas busca el nombre en el código de quien llama. No resuelve tipos ni llamadas dinámicas.
+- Las llamadas se resuelven leyendo, con tipos. Quedan sin resolver las funciones recibidas como parámetro, las elegidas al ejecutar y las que dependen de qué clase cumple una interfaz. Se listan aparte.
+- No se siguen las llamadas a paquetes, ni las cadenas de llamadas más allá de los archivos del diff y quienes los importan.
+- Una función de la base se reconoce por `rpc('nombre')`. Entre funciones SQL la relación es por nombre y queda marcada.
+- Los archivos minificados o generados, con líneas de miles de caracteres, no se leen.
 - Los traslados se reconocen por nombre. Un símbolo que se muda y se renombra a la vez figura eliminado y nuevo.
 - Entre dos cajas hay una sola relación por sentido.
 - El nivel Métodos completo con más de 45 cajas obliga a acercar.
@@ -53,8 +69,8 @@ Node 18 o más y git. TypeScript y Playwright se toman del proyecto analizado si
 
 1. Editá en `skills/explicar-pr`, dentro del repo mis-skills. El instalador la copia, o la enlaza con `--link-repo`, para todos los agentes.
 2. Un campo nuevo se agrega en `CLAVES` de `contrato.js`, se dibuja en `motor.js`, se explica en `contrato.md` y se usa en el ejemplo.
-3. Corré `node prlens/pruebas/probar.cjs --modulos <proyecto>/node_modules`.
-4. Si un `datos.js` viejo deja de servir, subí `VERSION` en `contrato.js`. Los mapas hechos no se rompen: cada carpeta lleva su copia del motor.
+3. Corré las dos baterías, que pueden ir en paralelo: `node pruebas/herramientas.cjs --modulos <proyecto>/node_modules` y `node pruebas/prlens.cjs --modulos <proyecto>/node_modules`.
+4. Si cambia la forma de los hechos, subí `ESQUEMA` en `analisis.cjs`. Si un `datos.js` viejo deja de servir, subí `VERSION` en `contrato.js`. Los mapas hechos no se rompen: cada carpeta lleva su copia del motor.
 5. Anotalo en `CHANGELOG.md`, subí la versión en `SKILL.md` y hacé un commit.
 
-Si cambiás el código de `ejemplo/antes` o `ejemplo/despues`, cambian sus commits. `node prlens/pruebas/repo-ejemplo.cjs` muestra los nuevos.
+Si cambiás el código de `ejemplo/antes` o `ejemplo/despues`, cambian sus commits. `node pruebas/repo-ejemplo.cjs` muestra los nuevos.

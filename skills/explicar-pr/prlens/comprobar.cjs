@@ -3,7 +3,7 @@
 // Uso: node comprobar.cjs <carpeta del mapa> [--repo <repo>] [--capturas <carpeta>] [--modulos <node_modules>] [--sin-dibujo]
 // Que todo pase no prueba que las explicaciones sean ciertas. Eso lo revisa quien escribió los datos.
 const fs = require('fs'), path = require('path'), vm = require('vm');
-const R = require('./repo.cjs');
+const R = require('../herramientas/repo.cjs');
 const args = process.argv.slice(2), op = (k) => { const i = args.indexOf(k); return i < 0 ? null : args.splice(i, 2)[1]; };
 const repo = op('--repo'), capturas = op('--capturas'), modulos = op('--modulos');
 const sinDibujo = args.includes('--sin-dibujo'), sitio = path.resolve(args.filter((a) => !a.startsWith('--'))[0] || '.');

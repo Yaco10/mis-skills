@@ -156,7 +156,9 @@ mis-skills/
     ├── explicar-pr/
     │   ├── SKILL.md
     │   ├── agents/
+    │   ├── herramientas/
     │   ├── prlens/
+    │   ├── pruebas/
     │   └── referencias/
     └── explicar-spec-plan/
         └── SKILL.md

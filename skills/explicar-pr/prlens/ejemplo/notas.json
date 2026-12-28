@@ -1,0 +1,156 @@
+{
+ "titulo": "Ejemplo: un libro, un préstamo",
+ "resumen": "Dos personas podían llevarse el mismo libro. Ahora lo impide la base, y la pantalla deja de tener las reglas.",
+ "columnas": [
+  {"t":"Pantalla","rutas":["src/pantalla"]},
+  {"t":"Préstamos","rutas":["src/prestamos","src/util"]},
+  {"t":"Conexiones","rutas":["src/datos","src/avisos"]},
+  {"t":"Base y correo","rutas":["base"]}
+ ],
+ "sistema": [
+  {"n":"Aplicación","t":"Navegador","rutas":["src"],"sub":"TypeScript","antes":"La pantalla decidía, avisaba y guardaba.","despues":"La pantalla solo muestra. Un módulo de préstamos coordina."},
+  {"n":"Base de datos","t":"Servidor","rutas":["base"],"sub":"PostgreSQL","antes":"Guardaba lo que le mandaran.","despues":"También garantiza que un libro tenga un solo préstamo en curso."}
+ ],
+ "externos": [
+  {"id":"biblio","n":"Bibliotecario","sub":"Persona","que":"Atiende el mostrador y presta los libros.","lado":"izquierda"},
+  {"id":"correo","n":"Servidor de correo","sub":"Servicio externo","que":"Entrega los avisos. Puede tardar o fallar."},
+  {"id":"t-prestamo","n":"Tabla prestamo","sub":"PostgreSQL","e":"cambio","antes":"Aceptaba dos préstamos en curso del mismo libro.","despues":"Un índice único impide dos préstamos en curso del mismo libro.","estable":"Las columnas y los datos ya guardados.","riesgos":"Si ya hay libros prestados dos veces, crear el índice falla."}
+ ],
+ "notas": {
+  "prestar.ts": {"antes":"Atendía el botón y además tenía todo el proceso: reglas, vencimiento, aviso y guardado.","despues":"Atiende el botón y traduce el resultado a un mensaje.","cambio":"Delega el proceso en `prestar-libro.ts` y pierde cuatro dependencias."},
+  "prestar-libro.ts": {"que":"Coordina un préstamo de punta a punta. Absorbe lo que hacía la pantalla.","conceptos":"Capa de aplicación: el proceso no depende de cómo se dibuja."},
+  "reglas.ts": {"antes":"Decía si un socio puede llevar un libro.","despues":"Lo mismo, y además calcula el vencimiento.","cambio":"Se muda de `util` a `prestamos` y recibe `sumarDias`."},
+  "fechas.ts": {"que":"Tenía una sola función, `sumarDias`.","cambio":"La función sigue existiendo en `reglas.ts`."},
+  "cliente.ts": "Única puerta a la base de datos.",
+  "correo.ts": "Arma y manda los avisos por correo.",
+  "001_inicial.sql": "Crea la tabla y la primera versión de la función.",
+  "002_un_prestamo_por_libro.sql": "Agrega el índice único y reemplaza la función.",
+  "prestar.alPrestar": {"antes":"Validaba al socio, calculaba el vencimiento, avisaba y guardaba, en ese orden.","despues":"Llama a `prestarLibro` y elige el mensaje.","cambio":"Ya no conoce las reglas ni la base.","estable":"Recibe los mismos datos y devuelve un texto.","contrato":"`(idSocio, idLibro) → Promise<string>`"},
+  "prestar-libro.prestarLibro": {"que":"Valida, guarda y recién después avisa.","contrato":["Devuelve `Resultado`: el vencimiento, o un motivo de rechazo.","Si devuelve `ok`, el préstamo ya está guardado."],"efectos":["Escribe un préstamo.","Manda un correo sin esperar la respuesta."],"porque":"No documentado en el ejemplo.","conceptos":"Resultado con motivo: el rechazo es un dato, no una excepción.","riesgos":"Si el correo falla, nadie se entera."},
+  "prestar-libro.Motivo": "Los motivos posibles de rechazo. Obliga a la pantalla a tener un mensaje para cada uno.",
+  "reglas.socioHabilitado": "Dice si el socio puede llevar otro libro.",
+  "reglas.sumarDias": ["Sumaba días a una fecha, en `fechas.ts`.","Hace lo mismo, en `reglas.ts`."],
+  "cliente.buscarSocio": "Trae al socio con sus préstamos en curso y vencidos.",
+  "cliente.registrarEnBase": {"que":"Llama a la función de la base y devuelve su respuesta como texto.","afectado":"Su código es el mismo, pero ahora puede devolver `libro_prestado`. Antes siempre devolvía `ok`."},
+  "correo.avisarPrestamo": "Le manda al socio la fecha de devolución.",
+  "002_un_prestamo_por_libro.registrar_prestamo": {"antes":"Insertaba sin preguntar.","despues":"Toma un candado, revisa que el libro esté libre y recién inserta.","contrato":"Devuelve `ok` o `libro_prestado`.","conceptos":"Candado por libro: dos pedidos del mismo libro pasan de a uno."}
+ },
+ "relaciones": [
+  "biblio>prestar.alPrestar evento",
+  "prestar.alPrestar>prestar-libro.Motivo importa",
+  "prestar-libro.prestarLibro>cliente.registrarEnBase | si el socio está habilitado",
+  "prestar-libro.prestarLibro>correo.avisarPrestamo | si se guardó",
+  "002_un_prestamo_por_libro.registrar_prestamo>t-prestamo escribe",
+  "correo.avisarPrestamo>correo red"
+ ],
+ "flujos": [
+  {
+   "id": "prestar",
+   "t": "Prestar un libro",
+   "que": "Del botón a la base, cuando todo sale bien.",
+   "antes": [
+    ["biblio>prestar.alPrestar","Toca Prestar","Con un socio y un libro elegidos."],
+    ["prestar.alPrestar>cliente.buscarSocio","Busca al socio","La pantalla habla directo con la capa de datos."],
+    ["prestar.alPrestar>reglas.socioHabilitado","Aplica la regla","La pantalla conoce las reglas."],
+    ["prestar.alPrestar>reglas.sumarDias","Calcula el vencimiento","Catorce días."],
+    ["prestar.alPrestar>correo.avisarPrestamo","Avisa","Avisa antes de guardar. Si después falla el guardado, el aviso ya salió."],
+    ["correo.avisarPrestamo>correo","Manda el correo","La pantalla espera a que termine."],
+    ["prestar.alPrestar>cliente.registrarEnBase","Guarda","Recién ahora."],
+    ["cliente.registrarEnBase>002_un_prestamo_por_libro.registrar_prestamo","Llama a la base","La función inserta sin revisar si el libro está libre."],
+    ["002_un_prestamo_por_libro.registrar_prestamo>t-prestamo","Inserta","Puede quedar un segundo préstamo del mismo libro."]
+   ],
+   "pasos": [
+    ["biblio>prestar.alPrestar","Toca Prestar","Con un socio y un libro elegidos."],
+    ["prestar.alPrestar>prestar-libro.prestarLibro","Delega","La pantalla ya no sabe cómo se presta un libro."],
+    ["prestar-libro.prestarLibro>cliente.buscarSocio","Busca al socio","La misma función que antes."],
+    ["prestar-libro.prestarLibro>reglas.socioHabilitado","Aplica la regla","La misma regla, llamada desde otro lugar."],
+    ["prestar-libro.prestarLibro>reglas.sumarDias","Calcula el vencimiento","La función se mudó, el cálculo no cambió."],
+    ["prestar-libro.prestarLibro>cliente.registrarEnBase","Guarda primero","El orden cambió: nada sale hacia el socio hasta que esté guardado."],
+    ["cliente.registrarEnBase>002_un_prestamo_por_libro.registrar_prestamo","Llama a la base","La función ahora revisa."],
+    ["002_un_prestamo_por_libro.registrar_prestamo>t-prestamo","Inserta","Con el candado tomado y el libro libre."],
+    ["prestar-libro.prestarLibro>cliente.registrarEnBase","Responde ok","El préstamo ya existe.","r"],
+    ["prestar-libro.prestarLibro>correo.avisarPrestamo","Avisa","Sin esperar. La pantalla puede responder antes de que salga el correo.","par"],
+    ["prestar-libro.prestarLibro>prestar.alPrestar","Devuelve la fecha","La pantalla arma el mensaje.","r"]
+   ]
+  },
+  {
+   "id": "ocupado",
+   "t": "El libro ya está prestado",
+   "que": "Dos mostradores prestan el mismo libro.",
+   "antes": "no-existia",
+   "pasos": [
+    ["prestar.alPrestar>prestar-libro.prestarLibro","Delega","Igual que en el camino feliz."],
+    ["prestar-libro.prestarLibro>cliente.registrarEnBase","Intenta guardar","El socio está habilitado."],
+    ["cliente.registrarEnBase>002_un_prestamo_por_libro.registrar_prestamo","Llama a la base","El otro mostrador llegó primero."],
+    ["002_un_prestamo_por_libro.registrar_prestamo>cliente.registrarEnBase","libro_prestado","La función responde sin insertar.","r"],
+    ["prestar-libro.prestarLibro>prestar.alPrestar","Motivo","Devuelve `ok: false`. No se manda ningún correo.","r"]
+   ]
+  },
+  {
+   "id": "suspendido",
+   "t": "Socio no habilitado",
+   "que": "Un rechazo que ya existía.",
+   "antes": [
+    ["biblio>prestar.alPrestar","Toca Prestar","Con un socio suspendido."],
+    ["prestar.alPrestar>cliente.buscarSocio","Busca al socio","Trae sus datos."],
+    ["prestar.alPrestar>reglas.socioHabilitado","No puede","La pantalla corta ahí y muestra un mensaje."]
+   ],
+   "pasos": [
+    ["biblio>prestar.alPrestar","Toca Prestar","Con un socio suspendido."],
+    ["prestar.alPrestar>prestar-libro.prestarLibro","Delega","No revisa nada antes."],
+    ["prestar-libro.prestarLibro>cliente.buscarSocio","Busca al socio","Trae sus datos."],
+    ["prestar-libro.prestarLibro>reglas.socioHabilitado","No puede","Corta antes de tocar la base."],
+    ["prestar-libro.prestarLibro>prestar.alPrestar","Motivo","Devuelve `socio_no_habilitado`.","r"]
+   ]
+  }
+ ],
+ "adentro": [
+  {
+   "de": "002_un_prestamo_por_libro.registrar_prestamo",
+   "titulo": "registrar_prestamo()",
+   "columnas": ["Controles","Escritura","Respuesta"],
+   "pasos": [
+    {"id":"q-entra","n":"Recibe el pedido","col":0,"l":3,"lAntes":9,"que":"Socio, libro y vencimiento."},
+    {"id":"q-candado","n":"Toma el candado","col":0,"l":6,"e":"nuevo","que":"Por libro, hasta que termine la transacción."},
+    {"id":"q-libre","n":"¿Está libre?","col":0,"l":7,"e":"nuevo","que":"Busca un préstamo en curso del mismo libro."},
+    {"id":"q-inserta","n":"Inserta","col":1,"l":10,"lAntes":12,"que":"Una fila en `prestamo`."},
+    {"id":"q-ok","n":"ok","col":2,"l":11,"lAntes":13,"que":"El préstamo quedó guardado."},
+    {"id":"q-no","n":"libro_prestado","col":2,"l":8,"e":"nuevo","que":"Rechazo. No se escribió nada."}
+   ],
+   "sigue": ["-q-entra>q-inserta","q-entra>q-candado","q-candado>q-libre","q-libre>q-inserta | sí","q-libre>q-no | no","q-inserta>q-ok"],
+   "flujos": [
+    {"id":"q1","t":"Libro libre","que":"Se presta.","antes":[["q-entra>q-inserta","Directo","Sin ningún control."],["q-inserta>q-ok","Listo","Siempre respondía ok."]],"pasos":[["q-entra>q-candado","Se pone en fila","Otro pedido del mismo libro espera."],["q-candado>q-libre","Revisa","Ya nadie puede cambiar la respuesta."],["q-libre>q-inserta","Está libre","Sigue."],["q-inserta>q-ok","Listo","Se confirma y suelta el candado."]]},
+    {"id":"q2","t":"Libro ocupado","que":"Se rechaza.","antes":"no-existia","pasos":[["q-entra>q-candado","Espera","El otro pedido tiene el candado."],["q-candado>q-libre","Revisa","Ahora ve el préstamo del otro."],["q-libre>q-no","Ocupado","Responde sin insertar."]]}
+   ]
+  },
+  {
+   "de": "prestar-libro.prestarLibro",
+   "titulo": "prestarLibro",
+   "columnas": ["Decisiones","Resultado"],
+   "pasos": [
+    {"id":"p-habil","n":"¿Socio habilitado?","col":0,"l":10,"e":"nuevo","que":"Regla del negocio, sin tocar la base."},
+    {"id":"p-guarda","n":"¿Se guardó?","col":0,"l":12,"e":"nuevo","que":"Compara la respuesta de la base con `ok`."},
+    {"id":"p-avisa","n":"Avisa sin esperar","col":0,"l":14,"e":"nuevo","que":"Si falla, se descarta el error.","riesgos":"La falla no queda registrada en ningún lado."},
+    {"id":"p-no","n":"ok: false","col":1,"l":13,"e":"nuevo","que":"Con el motivo."},
+    {"id":"p-si","n":"ok: true","col":1,"l":15,"e":"nuevo","que":"Con el vencimiento."}
+   ],
+   "sigue": ["p-habil>p-no | no","p-habil>p-guarda | sí","p-guarda>p-no | no","p-guarda>p-avisa | sí","p-avisa>p-si"],
+   "flujos": [
+    {"id":"p1","t":"Se presta","que":"El camino feliz.","antes":"no-existia","pasos":[["p-habil>p-guarda","Puede","Calcula el vencimiento y guarda."],["p-guarda>p-avisa","Guardado","Recién ahora avisa."],["p-avisa>p-si","Listo","No espera al correo."]]},
+    {"id":"p2","t":"La base rechaza","que":"El libro estaba ocupado.","antes":"no-existia","pasos":[["p-habil>p-guarda","Puede","Sigue."],["p-guarda>p-no","No se guardó","Devuelve `libro_prestado`."]]}
+   ]
+  }
+ ],
+ "tablas": [
+  {"tabla":"prestamo","e":"cambio","antes":"Sin límite de préstamos en curso por libro.","despues":"Índice único `uk_prestamo_en_curso` sobre los no devueltos.","para":"Que la base garantice la regla aunque falle el código."}
+ ],
+ "riesgos": [
+  "Crear el índice falla si ya hay un libro prestado dos veces. Hay que revisar los datos antes de aplicar la migración.",
+  "Un correo que falla no deja rastro (`prestar-libro.ts:14`)."
+ ],
+ "lectura": [
+  "`002_un_prestamo_por_libro.sql`. Es donde está la garantía.",
+  "`prestar-libro.ts`. El orden entre guardar y avisar es la decisión principal.",
+  "`pantalla/prestar.ts`. Alcanza con ver que solo traduce motivos."
+ ]
+}

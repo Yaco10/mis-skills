@@ -3,7 +3,7 @@
 - Los comandos de git, gh y node corren con la herramienta de terminal. Si hay un conector de Jira, usalo para el issue. Si no, decilo en los límites.
 - Con el conector de Atlassian pedí el issue con `getJiraIssue` y `view: "compact"`, que trae descripción y criterios. La vista `evidence` pesa unas seis veces más, porque suma comentarios, subtareas y enlaces. Si hacen falta comentarios, `listJiraIssueComments` con `orderBy: "-created"` y `maxResults: 5`. Nunca las dos cosas.
 - Si una salida larga queda guardada en un archivo, buscá ahí lo que necesitás. No la releas entera por partes.
-- El gasto de la sesión sale de `node <skill>/prlens/gasto.cjs claude`.
+- El gasto de la sesión sale de `node <skill>/herramientas/gasto.cjs claude`.
 - Las carpetas de trabajo van en el scratchpad de la sesión.
 - Presentación del mapa. Primero dejalo como carpeta local y comprobalo. Después, si hay herramienta de artifacts, publicá los cinco archivos de la carpeta tal como están, con el título del PR.
   - Un artifact nace privado y ahí se queda. No lo compartas ni lo hagas público.

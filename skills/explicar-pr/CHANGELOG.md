@@ -1,5 +1,16 @@
 # Cambios
 
+## 2.2, 2026-12-28
+
+- El extractor entrega firmas antes y después, miembros de contratos que entran o salen, tests agregados, cambiados, renombrados y eliminados, y quién llama a quién con tipos. Lo que no puede resolver lo dice.
+- El mapa se arma solo. El agente escribe `notas.json` con explicaciones y flujos, y ya no copia rutas, líneas, estados ni relaciones. El dibujo y el contrato 2 no cambian.
+- Cuaderno por par de commits: los hechos se calculan una vez y sirven para la explicación y el mapa, en otra sesión u otro agente. Separa hechos, interpretaciones y copias de afuera.
+- `extraer.cjs --ver` muestra un símbolo con lo que se le quitó intercalado, para no leer el archivo dos veces.
+- Las herramientas y las pruebas corren dentro del sandbox de Codex, que no deja cerrar la entrada de un proceso hijo.
+- Un PR ya integrado se reconoce solo, sin buscar el merge a mano.
+- `SKILL.md` quedó con la orquestación. Lo que solo hace falta en un PR no mecánico pasó a `referencias/explicacion.md`.
+- `herramientas/` y `pruebas/` salieron de `prlens/`, porque la explicación las usa sin el mapa.
+
 ## 2.1, 2026-12-27
 
 - Reglas para leer lo justo: cada fuente dice qué parte abrir y cuándo. El código crítico se sigue leyendo entero.

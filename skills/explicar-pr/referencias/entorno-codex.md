@@ -2,7 +2,8 @@
 
 - Los comandos de git y node son locales y solo leen. Con la red bloqueada, `gh` y Jira pueden fallar. Pedí permiso si la sesión lo permite. Si no, trabajá con lo que haya en git y decilo en los límites.
 - Si hay conector de Jira, pedí solo resumen, estado y descripción. Los comentarios van aparte, los últimos cinco, y una sola vez.
-- El gasto sale de `node <skill>/prlens/gasto.cjs codex`. Toma la sesión modificada más reciente. Si hay varias abiertas, pasale el archivo correcto.
+- El gasto sale de `node <skill>/herramientas/gasto.cjs codex`. Toma la sesión modificada más reciente. Si hay varias abiertas, pasale el archivo correcto.
+- El cuaderno va en `~/.cache/explicar-pr/`. Si el sandbox no deja escribir ahí usa `/tmp/explicar-pr-<uid>/` y copia lo que ya estuviera guardado.
 - No hagas `git fetch` sin permiso. Si falta el head del PR, pedí que lo traigan.
 - Las carpetas de trabajo van en `/tmp/prlens-<repo>-<pr>/`, no dentro del repositorio.
 - Presentación del mapa. Es una carpeta local que se abre con el navegador, sin servidor ni red. Pasá la ruta completa de `index.html` y el comando `xdg-open <ruta>` en Linux u `open <ruta>` en macOS. Si la app tiene vista previa, abrí ese mismo archivo.

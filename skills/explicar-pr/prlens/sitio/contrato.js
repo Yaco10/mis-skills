@@ -8,7 +8,7 @@
 
   // clase agrupa el trazo: ejecucion (línea llena), datos, parametro y estatica (punteada).
   const TIPOS = {
-    llama: { sale: 'llama a', clase: 'ejecucion', leyenda: 'Llama en ejecución' },
+    llama: { sale: 'llama a', clase: 'ejecucion', leyenda: 'Llama, según el código' },
     red: { sale: 'pide por red a', clase: 'ejecucion', leyenda: 'Pide por red a otro servicio' },
     evento: { sale: 'avisa a', clase: 'ejecucion', leyenda: 'Dispara un evento' },
     navega: { sale: 'navega a', clase: 'ejecucion', leyenda: 'Navega a otra pantalla' },
