@@ -1,6 +1,7 @@
 # En Claude Code
 
-- Los comandos de git, gh y node corren con la herramienta de terminal. Si hay un conector de Jira, usalo para el issue. Si no, decilo en los límites.
+- Los permisos leen el comando antes de correrlo y rechazan lo que no pueden leer: variables, `cd` hacia afuera, bucles y cadenas con una parte sin permiso. Un comando simple por llamada pasa, o se aprueba una sola vez. Si uno se rechaza por su forma, escribilo simple y repetilo.
+- Si hay un conector de Jira, usalo para el issue. Si no, decilo en los límites.
 - Con el conector de Atlassian pedí el issue con `getJiraIssue` y `view: "compact"`, que trae descripción y criterios. La vista `evidence` pesa unas seis veces más, porque suma comentarios, subtareas y enlaces. Si hacen falta comentarios, `listJiraIssueComments` con `orderBy: "-created"` y `maxResults: 5`. Nunca las dos cosas.
 - Si una salida larga queda guardada en un archivo, buscá ahí lo que necesitás. No la releas entera por partes.
 - El gasto de la sesión sale de `node <skill>/herramientas/gasto.cjs claude`.

@@ -4,9 +4,9 @@ La estructura sale del análisis: rutas, estados, líneas, símbolos y relacione
 
 ## Procedimiento
 
-1. `node <skill>/prlens/armar.cjs <carpeta> <repo> <destino> <head>`. Prepara la carpeta y propone cajas con sus ids. Si ya hubo un mapa de esos commits recupera sus notas: revisalas en vez de empezar de cero.
+1. `node <skill>/prlens/armar.cjs <carpeta> <base>..<head>`, dentro del repositorio y con el rango que imprime el informe. `<carpeta>` es donde queda el mapa. Sin informe previo, en vez del rango van `--head <commit> --rama-destino <rama>`. Prepara la carpeta y propone cajas con sus ids. Si ya hubo un mapa de esos commits recupera sus notas: revisalas en vez de empezar de cero.
 2. Elegí qué entra. La propuesta es un comienzo, ordenado por cuántas relaciones tiene cada símbolo. Sacá lo trivial, sumá lo que haga falta. Todo id del informe del extractor sirve. De 15 a 45 métodos se lee bien.
-3. Escribí `<carpeta>/notas.json`. Lo que ya leíste para la explicación alcanza. Lo que falte, con `extraer.cjs … --ver id`.
+3. Escribí `<carpeta>/notas.json`. Lo que ya leíste para la explicación alcanza. Lo que falte, con `extraer.cjs ver`.
 4. `node <skill>/prlens/armar.cjs <carpeta>`. Junta las notas con la estructura y dice qué corregir y qué cambia pero quedó afuera.
 5. `node <skill>/prlens/comprobar.cjs <carpeta> --repo <repo> --capturas <carpeta de capturas>`. Corregí hasta que no quede nada con ✗. Las líneas con · son para mirar.
 6. Mirá como mucho dos capturas. Presentalo según tu entorno.

@@ -18,12 +18,12 @@ PRLens muestra un PR como el paso entre dos estados del sistema, en cuatro nivel
 | `herramientas/repo.cjs` | Lectura de git, símbolos, firmas, casos de prueba, importaciones |
 | `herramientas/llamadas.cjs` | Quién llama a quién, con el verificador de tipos de TypeScript, y lo que no se puede resolver |
 | `herramientas/analisis.cjs` | Compara los dos commits y arma los hechos. Lo usan el informe y el mapa |
-| `herramientas/extraer.cjs` | Informe de los hechos en texto |
+| `herramientas/extraer.cjs` | Los hechos en texto: `informe`, `ver`, `relaciones`, `tests`, y `json` con todo |
 | `herramientas/cuaderno.cjs` | Guarda y lee hechos, interpretaciones y copias de afuera |
 | `herramientas/gasto.cjs` | Tokens de la sesión |
 | `pruebas/` | `herramientas.cjs` prueba el extractor y el cuaderno, `prlens.cjs` el mapa |
 
-Los hechos van en una sola dirección: git, `analisis.cjs`, `notas.json`, `datos.js`, dibujo. El motor no sabe de dónde salieron los datos, y el análisis no sabe que existe un mapa.
+Los hechos van en una sola dirección: git, `analisis.cjs`, `notas.json`, `datos.js`, dibujo. El motor no sabe de dónde salieron los datos, y el análisis solo sabe del mapa que le pide relaciones más lejanas. Para explicar no se guardan ni se imprimen. `armar.cjs` las suma la primera vez.
 
 ## Cuaderno
 
@@ -46,7 +46,7 @@ Ya estaban en la 1.1: los cuatro niveles, los flujos con reproducción, el traza
 
 Son de la 2.0: el momento, los estados eliminado y movido, los símbolos mudados, el contexto y lo afectado, los tipos de relación, el antes de cada flujo, los pasos en paralelo, varias funciones en el cuarto nivel, el panel desplegable, los enlaces al código, Volver, los filtros, la deducción de niveles, el extractor, la validación contra git y la página sin marcadores. La tipografía externa se quitó para no depender de internet.
 
-De la 2.2 es de dónde salen los datos. El contrato 2 y el dibujo no cambiaron, así que los mapas viejos se siguen viendo.
+Desde la 2.2 los datos salen del análisis. El contrato 2 y el dibujo no cambiaron, así que los mapas viejos se siguen viendo.
 
 ## Requisitos
 

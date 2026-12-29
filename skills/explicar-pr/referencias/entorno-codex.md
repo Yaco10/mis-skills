@@ -1,6 +1,6 @@
 # En Codex
 
-- Los comandos de git y node son locales y solo leen. Con la red bloqueada, `gh` y Jira pueden fallar. Pedí permiso si la sesión lo permite. Si no, trabajá con lo que haya en git y decilo en los límites.
+- Los comandos de git y node son locales y solo leen. Corren dentro del sandbox, sin pedir permiso, si van de a uno y con los valores escritos. Con la red bloqueada, `gh` y Jira pueden fallar. Pedí permiso si la sesión lo permite. Si no, trabajá con lo que haya en git y decilo en los límites.
 - Si hay conector de Jira, pedí solo resumen, estado y descripción. Los comentarios van aparte, los últimos cinco, y una sola vez.
 - El gasto sale de `node <skill>/herramientas/gasto.cjs codex`. Toma la sesión modificada más reciente. Si hay varias abiertas, pasale el archivo correcto.
 - El cuaderno va en `~/.cache/explicar-pr/`. Si el sandbox no deja escribir ahí usa `/tmp/explicar-pr-<uid>/` y copia lo que ya estuviera guardado.

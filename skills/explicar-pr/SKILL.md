@@ -4,7 +4,7 @@ description: "Trigger: explicame este PR, explicar PR, entender PR, leer PR, res
 license: Apache-2.0
 metadata:
   author: yaco
-  version: "2.2"
+  version: "2.3"
 ---
 
 # Explicar un PR
@@ -17,24 +17,50 @@ Es solo lectura. No comentes en el PR, no hagas push, no cambies código ni camb
 
 ## Pasos
 
-1. Fijá el head del PR, no el de tu rama local, y la rama destino. El extractor calcula el ancestro común, también si el PR ya está integrado.
-2. Corré `node <skill>/herramientas/extraer.cjs <repo> <destino> <head>`. Da lo que se sabe sin interpretar: archivos, símbolos con línea y firma antes y después, contratos, quién llama a quién, consumidores fuera del diff, tests por nombre y lo que no se puede resolver leyendo. No lo rehagas a mano.
-3. ¿Es mecánico? Lo es si no cambia ninguna responsabilidad, contrato, regla ni flujo: mudar o renombrar sin tocar el contenido, textos, formato, versiones menores. Si lo es, leé la descripción y contestá en hasta 250 palabras, sin secciones ni tablas: dónde estamos, qué se movió, por qué, el único riesgo que importe si lo hay y una idea para recordar. Ofrecé profundizar y terminá ahí, aunque toque una carpeta delicada.
+1. Pedí la descripción del PR con su head y su rama destino. El head es el del PR, no el de tu rama local.
+2. Corré el informe, dentro del repositorio: `node <skill>/herramientas/extraer.cjs informe --head <commit> --rama-destino <rama>`. La rama destino es a la que se integra el PR, por ejemplo `origin/main`. No hay carpeta de salida: todo sale por la terminal. No calcules antes la base, los commits ni los archivos.
+3. ¿Es mecánico? Lo es si no cambia ninguna responsabilidad, contrato, regla ni flujo: mudar o renombrar sin tocar el contenido, textos, formato, versiones menores. Si lo es, contestá en hasta 250 palabras, sin secciones ni tablas: dónde estamos, qué se movió, por qué, el único riesgo que importe si lo hay y una idea para recordar. Ofrecé profundizar y terminá ahí, aunque toque una carpeta delicada.
 4. Si no lo es, leé `<skill>/referencias/explicacion.md`. Dice cuánto profundizar, dónde buscar el porqué y qué escribir.
-5. Reuní el contexto: descripción del PR, issue, CI, y la spec o el plan si existen.
-6. Leé el código como dice «Leer lo justo» y escribí.
-7. Guardá la interpretación en el cuaderno.
+5. Leé el código que haga falta para entender el comportamiento, con `ver`. Sumá issue, CI, spec o plan si existen.
+6. Escribí.
 
 Si piden solo un nivel, un archivo o un método, respondé eso y nada más.
 
+## Qué da la herramienta y qué hay que leer
+
+| Pregunta | De dónde sale |
+|---|---|
+| Base, head, si ya se integró, si el destino avanzó y sobre qué archivos | `informe` |
+| Qué archivos y símbolos cambian, dónde, qué entra y sale de cada firma o contrato | `informe` |
+| Quién usa desde afuera lo que cambia | `informe`. Completo, con `relaciones` |
+| Qué usa un símbolo y qué llamada no se puede resolver leyendo | `relaciones` |
+| Qué casos de prueba se agregan, cambian o se van | `tests` |
+| Qué hace el código, con qué condiciones, efectos y errores | Leerlo, con `ver` |
+| De qué se ocupa un archivo o un símbolo, y si eso cambió | Leerlo |
+| Qué promete un contrato más allá de sus tipos | Leer quién lo cumple y quién lo usa |
+| Qué puede salir mal | Leer lo que cambia y a quien lo llama |
+| Por qué se hizo así | PR, spec, issue. Nunca el código solo |
+
+Lo de la herramienta no se vuelve a buscar con `git diff`, `git log` ni `grep`. Lo demás no sale de la herramienta: abrí todo el código que necesites, también el que no cambió. Una explicación con el código sin leer no sirve.
+
+## Consultas
+
+El informe imprime los comandos armados. Se copian cambiando solo los ids.
+
+- `ver <base>..<head> <id> [<id> …]`. El código, con lo quitado en su lugar. Pedí juntos los que vayas a leer. Con el id de un archivo sale lo que cambia en él con pocas líneas alrededor, y reemplaza a su `git diff`. Con el id de un símbolo sale entero, para entender cómo trabaja.
+- Algo que no cambió: `ver <base>..<head> <ruta>:<símbolo>`. Un archivo entero: `git show <head>:<ruta>`.
+- `relaciones <base>..<head> <id> …` y `tests <base>..<head> [<id de archivo> …]`.
+
+Un comando por llamada, con los valores escritos. Sin variables de shell, `cd`, bucles ni varios comandos encadenados: los permisos los rechazan. Para leer varias cosas a la vez, varias llamadas en el mismo mensaje.
+
+Si una consulta falla, el mensaje dice qué faltó y sugiere ids parecidos. Corregí y repetí una vez. Si vuelve a fallar, leé esa parte con `git show` o `git diff <base> <head> -- <ruta>` y seguí. No leas el código de las herramientas.
+
 ## Leer lo justo
 
-Cada lectura se paga una vez al entrar y otra, más barata, en cada llamada que sigue. Antes de abrir algo, sabé qué pregunta te contesta y si el extractor ya la contestó.
+Cada lectura se paga una vez al entrar y otra, más barata, en cada llamada que sigue. Antes de abrir algo, sabé qué pregunta te contesta.
 
-- Símbolo que cambió. `extraer.cjs … --ver id,id` muestra solo su código, con lo que se quitó intercalado. Los ids son los del informe. Si cambió casi todo el archivo, leelo completo en vez de pedir cada símbolo.
 - Archivo que cambia de responsabilidad. Completo en el head. Las líneas cambiadas no alcanzan para decir de qué se ocupa.
-- Archivo grande que no cambió. Buscá la línea con `git show <commit>:<ruta> | grep -n` y leé ese tramo.
-- Tests. Los nombres ya están en el informe. Abrí el cuerpo solo de los que vas a citar como prueba.
+- Tests. Abrí el cuerpo solo de los que vas a citar como prueba.
 - Spec, plan y casos de uso. `git diff -U0`. Una sección completa solo si el diff no se entiende sin ella.
 - Issue. Descripción y criterios en la vista más liviana. Los comentarios, aparte, una sola vez, los últimos cinco, y solo si falta un porqué.
 - CI. El resultado de cada control. El registro, filtrado, solo si algo falló o si vas a citar un número.
@@ -45,16 +71,13 @@ Si preguntan cuánto gastaste, no estimes: corré `node <skill>/herramientas/gas
 
 ## Cuaderno
 
-El extractor imprime una carpeta propia de esos dos commits y dice qué hay guardado de antes. Tiene tres clases de contenido, y no valen lo mismo.
+El extractor guarda los hechos en una carpeta propia de esos dos commits, y el informe dice qué hay de antes. No hace falta tocarla para explicar.
 
-| Clase | Qué es | Cómo usarla |
-|---|---|---|
-| Hechos | Lo que calculó el extractor | Se rehacen solos si cambian los commits o la herramienta. Citalos |
-| Interpretación | Conclusiones de un agente | `cuaderno.cjs leer <carpeta> interpretacion`. Es un punto de partida. Confirmá en el código lo que vayas a afirmar |
-| Externo | Copia fechada de algo de afuera | Sirve para lo que no cambia. Estado del PR, CI y aprobaciones se consultan siempre de nuevo |
+- Hechos. Se rehacen solos si cambian los commits o la herramienta.
+- Interpretación. Conclusiones de un agente anterior: `node <skill>/herramientas/cuaderno.cjs leer <carpeta> interpretacion`. Es un punto de partida. Confirmá en el código lo que vayas a afirmar.
+- Externo. Copia fechada de algo de afuera. Sirve para lo que no cambia. Estado del PR, CI y aprobaciones se consultan siempre de nuevo.
 
-- Guardar algo que sale por la terminal: `gh pr view N --json title,body,commits | node <skill>/herramientas/cuaderno.cjs guardar <carpeta> externo pr`. Lo muestra al guardarlo, así que se lee una sola vez. Lo que llega por un conector no lo copies: pesaría dos veces.
-- Al cerrar un PR no mecánico, guardá la interpretación por la entrada estándar: `… guardar <carpeta> interpretacion --autor <agente>`. Hasta 300 palabras: responsabilidades, contratos, orden de los flujos, decisiones con su fuente, riesgos y lo que quedó sin confirmar. Sin repetir hechos del informe, secretos ni datos de clientes.
+Guardá la interpretación solo si el trabajo sigue después de esta respuesta, porque pidieron el mapa o van a retomar el PR en otra sesión: `node <skill>/herramientas/cuaderno.cjs guardar <carpeta> interpretacion --autor <agente>`, con el texto por la entrada estándar. Hasta 300 palabras, sin repetir hechos del informe, secretos ni datos de clientes.
 
 ## Evidencia
 
@@ -79,4 +102,4 @@ Complementa el texto: sirve para navegar, no para repetir la explicación.
 | Un flujo sencillo | Un diagrama de texto en la respuesta |
 | PR chico | No lo ofrezcas |
 
-Para armarlo seguí `<skill>/referencias/prlens.md`. Usa los mismos hechos y la misma interpretación, aunque la explicación sea de otra sesión.
+Solo si vas a armarlo, leé `<skill>/referencias/prlens.md`. Para una explicación no hace falta nada del mapa. Usa los mismos hechos y la misma interpretación, aunque la explicación sea de otra sesión.

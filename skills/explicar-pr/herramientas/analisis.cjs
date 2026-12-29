@@ -1,5 +1,5 @@
 // Reúne en un solo objeto todo lo que se puede saber de un PR sin interpretar, y lo guarda en el cuaderno.
-// Lo usan extraer.cjs, para contarlo en texto, y prlens/armar.cjs, para dibujarlo.
+// Lo usan extraer.cjs, para contarlo en texto, y prlens/armar.cjs, para dibujarlo. Lo que solo sirve para dibujar se pide con mapa: true.
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const R = require('./repo.cjs'), C = require('./cuaderno.cjs'), { relaciones } = require('./llamadas.cjs');
 const ESQUEMA = 1;
@@ -12,7 +12,11 @@ const plancha = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replac
 // Commits a comparar. Si el PR ya se integró con un merge, compara contra el destino justo antes de ese merge.
 function commits(repo, destino, cabeza) {
   const head = R.commit(repo, cabeza), pedido = R.commit(repo, destino);
-  if (!head || !pedido) throw new Error(`No encuentro el commit ${head ? destino : cabeza} en ${repo}. Puede faltar un git fetch.`);
+  if (!head) throw new Error(`No encuentro el commit «${cabeza}», el head del PR, en ${repo}. Si el PR no está bajado hace falta git fetch.`);
+  if (!pedido) {
+    const ramas = R.intentar(() => R.git(repo, 'for-each-ref', '--format=%(refname:short)', '--sort=-committerdate', 'refs/remotes', 'refs/heads').split('\n').filter((x) => /\/|^(main|master|develop)$/.test(x)).slice(0, 5), []);
+    throw new Error(`No encuentro la rama «${destino}» en ${repo}. Es la rama a la que se integra el PR, no una carpeta de salida: todo sale por la terminal.${ramas.length ? ` Hay, por ejemplo: ${ramas.join(', ')}.` : ''}`);
+  }
   let dest = pedido, integrado = null;
   let base = R.intentar(() => R.git(repo, 'merge-base', dest, head).trim());
   if (!base) throw new Error('Los dos commits no tienen historia en común.');
@@ -23,10 +27,11 @@ function commits(repo, destino, cabeza) {
     if (m && R.commit(repo, m + '^1') && R.git(repo, 'merge-base', m + '^1', head).trim() !== head) { integrado = m; dest = R.commit(repo, m + '^1'); base = R.git(repo, 'merge-base', dest, head).trim(); }
     else throw new Error(`${cabeza} ya está integrado en ${destino} y no encontré su merge. Pasá como destino el commit anterior a la integración.`);
   }
-  return { base, head, integrado, adelante: +R.git(repo, 'rev-list', '--count', `${base}..${dest}`) };
+  const adelante = +R.git(repo, 'rev-list', '--count', `${base}..${dest}`);
+  return { base, head, integrado, adelante, tocan: adelante ? R.git(repo, 'diff', '--name-only', '-z', base, dest).split('\0').filter(Boolean) : [] };
 }
 
-function calcular(repo, base, head, ts) {
+function calcular(repo, base, head, ts, mapa) {
   const lista = R.cambios(repo, base, head), rA = R.resolvedor(repo, base), rD = R.resolvedor(repo, head);
   const impA = R.importaciones(repo, base, rA), impD = R.importaciones(repo, head, rD);
   const quien = (m, ruta) => [...m].filter(([, s]) => s.has(ruta)).map(([k]) => k).sort();
@@ -64,7 +69,8 @@ function calcular(repo, base, head, ts) {
   }
 
   const red = ts ? llamadas(repo, ts, lista, { base, head, impA, impD, rA, rD }) : { relaciones: [], dudas: [], paquetes: 0, simbolosDe: () => [] };
-  return dar(lista, red);
+  // Las relaciones que no tocan nada del PR solo sirven de contexto en un mapa.
+  return dar(lista, mapa ? red : { ...red, relaciones: red.relaciones.filter((r) => !r.lejos) });
 }
 
 function compararCasos(a, d) {
@@ -153,7 +159,10 @@ function dar(lista, red) {
   const cerca = red.relaciones.filter((r) => !r.lejos);
   const vecinos = unico([...cerca.flatMap((r) => [r.de.ruta, r.a.ruta]), ...lista.flatMap((c) => (c.simbolos ? [...c.usan, ...c.usanAntes, ...c.importaMas, ...c.importaMenos, ...c.simbolos.flatMap((s) => [...(s.afuera || []), ...(s.rutaAntes ? [s.rutaAntes] : [])])] : []))]).filter((r) => r && !lista.some((c) => c.ruta === r || c.antes === r));
   const lejanos = unico(red.relaciones.flatMap((r) => [r.de.ruta, r.a.ruta])).filter((r) => r && !vecinos.includes(r) && !lista.some((c) => c.ruta === r || c.antes === r));
-  const ids = nombrar([...lista.map((c) => c.ruta), ...vecinos, ...lejanos]), corto = (l) => unico(l.map((r) => ids.get(r) || ids.get(lista.find((c) => c.antes === r)?.ruta))), usados = new Set(ids.values()), idSimbolo = new Map();
+  // Los nombres no dependen de si se pidió el mapa: lo lejano se nombra después y sin pisar a nadie.
+  const ids = nombrar([...lista.map((c) => c.ruta), ...vecinos]), tomados = new Set(ids.values());
+  for (const [q, n] of nombrar(lejanos)) { let x = n; for (let i = 2; tomados.has(x); i++) x = `${n}-${i}`; tomados.add(x); ids.set(q, x); }
+  const corto = (l) => unico(l.map((r) => ids.get(r) || ids.get(lista.find((c) => c.antes === r)?.ruta))), usados = new Set(ids.values()), idSimbolo = new Map();
   const idDe = (ruta, clave, nombre) => {
     const q = `${ruta}#${clave}`;
     if (idSimbolo.has(q)) return idSimbolo.get(q);
@@ -204,18 +213,33 @@ function dar(lista, red) {
 }
 
 // { hechos, dir, deCache }. dir es null si no hay dónde guardar.
-function analizar(repo, destino, cabeza, { modulos, fresco } = {}) {
-  const { base, head, integrado, adelante } = commits(repo, destino, cabeza), ts = R.modulo(repo, 'typescript', modulos);
+function analizar(repo, destino, cabeza, { modulos, fresco, mapa } = {}) {
+  const { base, head, integrado, adelante, tocan } = commits(repo, destino, cabeza), ts = R.modulo(repo, 'typescript', modulos);
   const comun = R.git(repo, 'rev-parse', '--path-format=absolute', '--git-common-dir').trim(), nombre = path.basename(comun) === '.git' ? path.basename(path.dirname(comun)) : path.basename(comun, '.git');
   // El primer commit identifica al repositorio aunque haya varias copias o worktrees.
   const primero = R.git(repo, 'rev-list', '--max-parents=0', head).trim().split('\n').pop();
   const dir = C.carpeta(`${plancha(nombre)}-${primero.slice(0, 8)}`, base, head), archivo = dir && path.join(dir, 'hechos.json');
   const sello = { esquema: ESQUEMA, herramientas: HUELLA, typescript: ts?.version || null, base, head };
   const previo = !fresco && archivo ? C.json(archivo) : null;
-  const vale = previo && Object.keys(sello).every((k) => previo[k] === sello[k]);
-  const hechos = vale ? previo : { ...sello, repo: nombre, calculado: new Date().toISOString(), ...calcular(repo, base, head, ts) };
+  const vale = previo && Object.keys(sello).every((k) => previo[k] === sello[k]) && (!mapa || previo.mapa);
+  const hechos = vale ? previo : { ...sello, mapa: !!mapa, repo: nombre, calculado: new Date().toISOString(), ...calcular(repo, base, head, ts, mapa) };
   if (!vale && archivo) C.escribir(archivo, JSON.stringify(hechos));
-  return { hechos, dir, deCache: !!vale, rehecho: !!previo && !vale, integrado, adelante };
+  return { hechos, dir, deCache: !!vale, integrado, adelante, tocan };
 }
 
-module.exports = { analizar, commits, ESQUEMA };
+// Los mismos argumentos para todas las herramientas. El PR se nombra con --head y --rama-destino la primera vez, y después con <base>..<head>.
+function pedido(args) {
+  const o = { repo: process.cwd(), sueltos: [] }, CON = { '--head': 'head', '--rama-destino': 'destino', '--repo': 'repo', '--modulos': 'modulos' }, SIN = { '--fresco': 'fresco', '--completo': 'completo' };
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i], r = /^([^\s.][^\s]*?)\.\.\.?([^\s.][^\s]*)$/.exec(a);
+    if (CON[a]) { if (!args[i + 1] || args[i + 1].startsWith('--')) throw new Error(`Falta el valor de ${a}.`); o[CON[a]] = args[++i]; }
+    else if (SIN[a]) o[SIN[a]] = true;
+    else if (a.startsWith('--')) throw new Error(`No existe la opción ${a}. Hay ${[...Object.keys(CON), ...Object.keys(SIN)].join(', ')}.`);
+    else if (r && !o.head && !o.rango && !o.sueltos.length) { o.rango = a; o.destino = r[1]; o.head = r[2]; }
+    else o.sueltos.push(a);
+  }
+  if (!R.intentar(() => R.git(o.repo, 'rev-parse', '--git-dir'))) throw new Error(`${path.resolve(o.repo)} no es un repositorio de git. Corré el comando dentro del repositorio del PR o sumá --repo <carpeta del repositorio>.`);
+  return o;
+}
+
+module.exports = { analizar, commits, pedido, ESQUEMA };

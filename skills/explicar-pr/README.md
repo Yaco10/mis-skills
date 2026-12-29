@@ -16,6 +16,10 @@ Desde esta carpeta:
 d=$(mktemp -d) && cp prlens/sitio/* prlens/ejemplo/datos.js "$d" && xdg-open "$d/index.html"
 ```
 
+## Permisos
+
+Los comandos son simples y solo leen el repositorio. Codex los corre dentro del sandbox sin preguntar. Claude Code pregunta la primera vez que usa `node`. Para que no pregunte más, elegí no volver a preguntar o sumá a mano la regla `Bash(node <skill>/herramientas/extraer.cjs:*)`, con la ruta completa. La skill no se da permisos sola.
+
 ## Volver atrás
 
 El historial de git de esta carpeta guarda las versiones publicadas: `git log -- skills/explicar-pr`. Los cambios de cada una están en [CHANGELOG.md](CHANGELOG.md).

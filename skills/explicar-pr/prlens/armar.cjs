@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 // Arma un mapa: la estructura sale del análisis y las explicaciones, de notas.json. Nunca mezcla las dos fuentes.
-// Uso: node armar.cjs <carpeta> <repo> <destino> <head> [--modulos <node_modules>]   prepara la carpeta y propone cajas
-//      node armar.cjs <carpeta>                                                      junta notas.json con la estructura y escribe datos.js
+// Uso: node armar.cjs <carpeta> <base>..<head>   prepara la carpeta y propone cajas. El rango es el que imprime extraer.cjs informe
+//      node armar.cjs <carpeta>                  junta notas.json con la estructura y escribe datos.js
+// Sin informe previo, en vez del rango van --head <commit> --rama-destino <rama>. También --repo y --modulos.
 // El formato de notas.json está en referencias/prlens.md. El de datos.js, en referencias/contrato.md.
 const fs = require('fs'), path = require('path');
-const { analizar } = require('../herramientas/analisis.cjs'), C = require('../herramientas/cuaderno.cjs'), { preparar } = require('./sitio/contrato.js');
+const { analizar, pedido } = require('../herramientas/analisis.cjs'), C = require('../herramientas/cuaderno.cjs'), { preparar } = require('./sitio/contrato.js');
 const TOPE = 45;
 const FIJOS = ['id', 'e', 'l', 'lAntes', 'ruta', 'rutaAntes', 'en', 'enAntes'];
 const ESTADO = { A: 'nuevo', M: 'cambio', D: 'eliminado', R: 'movido', T: 'cambio', C: 'nuevo' };
@@ -141,18 +142,21 @@ function armar(H, N) {
 module.exports = { estructura, proponer, armar };
 
 if (require.main === module) {
-  const args = process.argv.slice(2), i = args.indexOf('--modulos'), modulos = i < 0 ? undefined : path.resolve(args.splice(i, 2)[1]), [sitio, repo, destino, cabeza] = args, p = console.log;
-  const salir = (t) => { console.error(t); process.exit(1); };
-  if (!sitio || (args.length !== 1 && args.length !== 4)) salir('Uso: node armar.cjs <carpeta> <repo> <destino> <head> [--modulos <node_modules>]\n     node armar.cjs <carpeta>');
+  const [sitio, ...resto] = process.argv.slice(2), p = console.log, salir = (t) => { console.error(t); process.exit(1); };
+  const USO = 'Uso: node armar.cjs <carpeta del mapa> <base>..<head>\n     node armar.cjs <carpeta del mapa>\nSin informe previo: node armar.cjs <carpeta del mapa> --head <commit> --rama-destino <rama>';
+  if (!sitio || sitio.startsWith('--') || /[^.\/]\.\.\.?[^.\/]/.test(sitio)) salir(`Falta la carpeta del mapa, que va primero.\n${USO}`);
   const de = path.join(sitio, 'origen.json'), fn = path.join(sitio, 'notas.json');
-  if (repo) {
-    fs.mkdirSync(sitio, { recursive: true });
-    fs.cpSync(path.join(__dirname, 'sitio'), sitio, { recursive: true });
-  }
-  const O = repo ? { repo: path.resolve(repo), destino, cabeza, modulos } : C.json(de);
-  if (!O) salir(`${sitio} no está preparada. Corré primero: node armar.cjs <carpeta> <repo> <destino> <head>`);
-  let x;
-  try { x = analizar(O.repo, O.destino, O.cabeza, { modulos: O.modulos }); } catch (e) { salir(e.message); }
+  let O, x;
+  try {
+    if (resto.length) {
+      const o = pedido(resto);
+      if (o.sueltos.length || !o.head || !o.destino) throw new Error(`${o.sueltos.length ? `No entiendo «${o.sueltos.join(' ')}»` : 'Falta decir qué PR'}.\n${USO}`);
+      O = { repo: path.resolve(o.repo), destino: o.destino, cabeza: o.head, modulos: o.modulos && path.resolve(o.modulos) };
+    } else if (!(O = C.json(de))) throw new Error(`${sitio} no está preparada. Falta el primer paso.\n${USO}`);
+    x = analizar(O.repo, O.destino, O.cabeza, { modulos: O.modulos, mapa: true });
+  } catch (e) { salir(e.message); }
+  const repo = resto.length > 0;
+  if (repo) { fs.mkdirSync(sitio, { recursive: true }); fs.cpSync(path.join(__dirname, 'sitio'), sitio, { recursive: true }); }
   // Los commits quedan fijos: si la rama avanza, este mapa sigue hablando de los mismos.
   if (repo) fs.writeFileSync(de, JSON.stringify({ ...O, destino: x.hechos.base, cabeza: x.hechos.head }));
   const guardadas = x.dir && C.json(path.join(x.dir, 'mapa.json')), otras = fs.existsSync(fn) && C.json(fn);

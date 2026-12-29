@@ -42,11 +42,11 @@ prueba('detecta un archivo intacto que figura cambiado', () => { const x = corre
 // El armador contra el mapa del ejemplo, que está escrito a mano. Las dos versiones tienen que decir lo mismo.
 const cuaderno = path.join(tmp, 'cuaderno'), conCuaderno = { env: { EXPLICAR_PR_CUADERNO: cuaderno } }, armarMapa = (...a) => nodo(path.join(raiz, 'armar.cjs'), a, conCuaderno);
 const leer = (d) => { const window = {}; new Function('window', fs.readFileSync(path.join(d, 'datos.js'), 'utf8'))(window); return window.PRLENS; };
-const hayTs = !/Sin símbolos/.test(nodo(path.join(raiz, '../herramientas/extraer.cjs'), [r.dir, 'HEAD~1', 'HEAD', '--fresco', ...extra], conCuaderno).stdout);
+const hayTs = !/Sin símbolos/.test(nodo(path.join(raiz, '../herramientas/extraer.cjs'), ['informe', '--head', 'HEAD', '--rama-destino', 'HEAD~1', '--repo', r.dir, '--fresco', ...extra], conCuaderno).stdout);
 if (!hayTs) console.log('sin comprobar  el armado del mapa: falta typescript, pasalo con --modulos');
 else {
-  const m = path.join(tmp, 'armado'), notas = JSON.parse(fs.readFileSync(path.join(raiz, 'ejemplo/notas.json'), 'utf8')), con = (f, n) => { const d = path.join(tmp, n), N = structuredClone(notas); f(N); armarMapa(d, r.dir, 'HEAD~1', 'HEAD', ...extra); fs.writeFileSync(path.join(d, 'notas.json'), JSON.stringify(N)); return armarMapa(d); };
-  prueba('preparar el mapa propone cajas y no inventa flujos', () => { const x = armarMapa(m, r.dir, 'HEAD~1', 'HEAD', ...extra); assert.strictEqual(x.status, 0, x.todo); for (const e of ['prestar-libro.prestarLibro (nuevo)', 'prestar.alPrestar (cambio)', 'cliente.registrarEnBase']) assert(x.stdout.includes(e), 'falta ' + e + ' en\n' + x.stdout); assert(!fs.existsSync(path.join(m, 'datos.js'))); });
+  const m = path.join(tmp, 'armado'), notas = JSON.parse(fs.readFileSync(path.join(raiz, 'ejemplo/notas.json'), 'utf8')), con = (f, n) => { const d = path.join(tmp, n), N = structuredClone(notas); f(N); armarMapa(d, '--head', 'HEAD', '--rama-destino', 'HEAD~1', '--repo', r.dir, ...extra); fs.writeFileSync(path.join(d, 'notas.json'), JSON.stringify(N)); return armarMapa(d); };
+  prueba('preparar el mapa propone cajas y no inventa flujos', () => { const x = armarMapa(m, '--head', 'HEAD', '--rama-destino', 'HEAD~1', '--repo', r.dir, ...extra); assert.strictEqual(x.status, 0, x.todo); for (const e of ['prestar-libro.prestarLibro (nuevo)', 'prestar.alPrestar (cambio)', 'cliente.registrarEnBase']) assert(x.stdout.includes(e), 'falta ' + e + ' en\n' + x.stdout); assert(!fs.existsSync(path.join(m, 'datos.js'))); });
   prueba('el mapa armado coincide con el escrito a mano: cajas, estados, líneas y relaciones', () => {
     fs.writeFileSync(path.join(m, 'notas.json'), JSON.stringify(notas)); const x = armarMapa(m); assert.strictEqual(x.status, 0, x.todo);
     const A = preparar(leer(m)).modelo, B = preparar(cargar('ejemplo/datos.js')).modelo;
@@ -57,7 +57,7 @@ else {
     assert.deepStrictEqual(A.flujos.map((f) => f.id), B.flujos.map((f) => f.id));
   });
   prueba('el mapa armado pasa referencias y dibujo', () => { const x = correr('comprobar.cjs', m, '--repo', r.dir, ...extra); assert.strictEqual(x.status, 0, x.todo); });
-  prueba('otra carpeta recupera las notas ya escritas para los mismos commits', () => { const d = path.join(tmp, 'otra'), x = armarMapa(d, r.dir, 'HEAD~1', 'HEAD', ...extra); assert(/Recuperé las notas/.test(x.stdout) && fs.existsSync(path.join(d, 'datos.js')), x.todo); });
+  prueba('otra carpeta recupera las notas ya escritas para los mismos commits', () => { const d = path.join(tmp, 'otra'), x = armarMapa(d, '--head', 'HEAD', '--rama-destino', 'HEAD~1', '--repo', r.dir, ...extra); assert(/Recuperé las notas/.test(x.stdout) && fs.existsSync(path.join(d, 'datos.js')), x.todo); });
   prueba('una nota no puede cambiar la estructura', () => { const x = con((N) => { N.notas['cliente.buscarSocio'] = { que: 'x', l: 99 }; }, 'n1'); assert(x.status === 1 && /«l» lo pone la estructura/.test(x.todo), x.todo); });
   prueba('avisa si falta la nota de un archivo', () => { const x = con((N) => { delete N.notas['cliente.ts']; }, 'n2'); assert(x.status === 1 && /Falta la nota de estos archivos: cliente\.ts/.test(x.todo), x.todo); });
   prueba('avisa si una nota nombra algo que no existe', () => { const x = con((N) => { N.notas['cliente.nada'] = 'x'; }, 'n3'); assert(x.status === 1 && /cliente\.nada: no está en el análisis/.test(x.todo), x.todo); });
